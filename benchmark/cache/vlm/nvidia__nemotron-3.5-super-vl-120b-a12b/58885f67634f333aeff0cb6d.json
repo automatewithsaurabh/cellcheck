@@ -1,0 +1,1 @@
+{"model": "nvidia/nemotron-3.5-super-vl-120b-a12b", "content": "{\"moved\": \"yes\", \"displacement_mm\": 20, \"confidence\": 90}", "max_tokens": 8192}

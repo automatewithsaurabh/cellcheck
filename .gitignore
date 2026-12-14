@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+*.env
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/main.pdf
+
+# rendered frames and features are regenerated, not committed
+out/cellvision/*/*.png
+out/cellvision/*/feat_*

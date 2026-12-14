@@ -1,0 +1,128 @@
+{
+ "feeder": {
+  "cameras": [
+   "overview",
+   "feeder"
+  ],
+  "tolerance_mm": 3.0,
+  "singular_px_per_mm": [
+   0.663,
+   0.661,
+   0.083
+  ],
+  "condition": 7.97,
+  "axis_px_per_mm": {
+   "overview": [
+    0.182,
+    0.229,
+    0.153
+   ],
+   "feeder": [
+    0.596,
+    0.561,
+    0.322
+   ]
+  },
+  "mm_per_px": {
+   "x": 4.268,
+   "y": 5.092,
+   "z": 10.253
+  },
+  "weakest_direction": [
+   -0.334,
+   -0.408,
+   0.85
+  ],
+  "weakest_axis": "z",
+  "measured_halfwidth_mm": [
+   1.38,
+   1.584,
+   3.599
+  ],
+  "widest_measured_axis": "z"
+ },
+ "reject_rack": {
+  "cameras": [
+   "overview",
+   "feeder"
+  ],
+  "tolerance_mm": 10.0,
+  "singular_px_per_mm": [
+   0.928,
+   0.836,
+   0.21
+  ],
+  "condition": 4.43,
+  "axis_px_per_mm": {
+   "overview": [
+    0.304,
+    0.303,
+    0.155
+   ],
+   "feeder": [
+    0.841,
+    0.705,
+    0.44
+   ]
+  },
+  "mm_per_px": {
+   "x": 1.646,
+   "y": 2.327,
+   "z": 4.152
+  },
+  "weakest_direction": [
+   0.267,
+   -0.433,
+   0.861
+  ],
+  "weakest_axis": "z",
+  "measured_halfwidth_mm": [
+   1.847,
+   2.497,
+   5.571
+  ],
+  "widest_measured_axis": "z"
+ },
+ "body": {
+  "cameras": [
+   "overview",
+   "pillar"
+  ],
+  "tolerance_mm": 3.0,
+  "singular_px_per_mm": [
+   0.71,
+   0.68,
+   0.206
+  ],
+  "condition": 3.44,
+  "axis_px_per_mm": {
+   "overview": [
+    0.166,
+    0.19,
+    0.197
+   ],
+   "pillar": [
+    0.532,
+    0.566,
+    0.55
+   ]
+  },
+  "mm_per_px": {
+   "x": 3.267,
+   "y": 2.747,
+   "z": 3.072
+  },
+  "weakest_direction": [
+   -0.634,
+   0.502,
+   0.588
+  ],
+  "weakest_axis": "x",
+  "measured_halfwidth_mm": [
+   1.653,
+   1.657,
+   1.211
+  ],
+  "widest_measured_axis": "y"
+ }
+}

@@ -1,0 +1,299 @@
+% Paper 2 (internal name: "is the cell still the cell?")
+% Build: pdflatex main && bibtex main && pdflatex main && pdflatex main  (or upload the p2/ folder to Overleaf)
+% Every number comes from generated/: python -m cellvision.observability out/cellvision/car; python -m cellvision.p2_tex
+% Style rules: no hyphens or dashes in the prose (official names excepted); no mention of inference services;
+% every claim traceable to a file in out/cellvision/car/. Protocol and dated changes: shodh-robot/PAPERS.md.
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={From Detection to Measurement: Checking Robot Cell Geometry from Fixed Cameras with Calibrated Error Bounds},
+  pdfauthor={Saurabh Ahire}, pdfkeywords={robot cell verification, conformal prediction, image alignment, foundation models, industrial robotics}}
+
+\input{generated/numbers.tex}
+
+\begin{document}
+
+\title{From Detection to Measurement:\\Checking Robot Cell Geometry from Fixed Cameras\\with Calibrated Error Bounds}
+
+\author{\IEEEauthorblockN{Saurabh Ahire}
+\IEEEauthorblockA{Independent Researcher\\
+Nashik, India\\
+saurabhahire11@gmail.com}}
+
+\maketitle
+
+\begin{abstract}
+A robot program edit can be checked against a model of the cell before it runs, but the check is only as true as the model.
+We ask whether fixed cameras can confirm, and only when it is true, that a cell still matches its model to the tolerance a taught point can absorb.
+On \nRenders{} rendered frames of an automotive hinge station from \nCameras{} cameras, with millimetre ground truth, frozen foundation features and raw pixels detect moves from \bestMDD\,mm upward. No combination detects a 3\,mm move in more than \tprThreeBest\,\% of frames, so detection cannot certify a 3\,mm tolerance.
+A 120B parameter vision language model, asked directly, reports no move up to 20\,mm, though it notices a missing part.
+So we measure instead. A direct alignment guided by the cell model estimates each part's 3D translation from two cameras with a mean error below 1\,mm on the two 3\,mm groups. A normalised conformal interval bounds the error, and a three way rule turns each estimate into \emph{confirmed}, \emph{moved} or \emph{abstain}.
+On the test split, \nUnsafeBound{} of the \nOutside{} parts truly outside tolerance were confirmed, against \ablUnsafeAxis{} with separate intervals per axis.
+The price is abstention, and the camera geometry alone predicts where it falls: on the vertical axis of the hinge feeder, which its camera pair barely observes.
+On a photoreal second domain the measurement keeps its accuracy and, recalibrated, its coverage, while a carried over detector threshold alarms on most normal frames.
+\end{abstract}
+
+\begin{IEEEkeywords}
+robot cell verification, conformal prediction, image alignment, foundation models, industrial robotics
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introduction}
+
+Reprogramming a robot cell from natural language is safe only if every proposed change is checked before it runs. In a companion paper we check changes against a cell model: frames, zones and signals, each grounded in a plant document~\cite{ahire2026correct}.
+That check assumes the cell is where the model says it is.
+In a working plant this assumption decays. An operator nudges the hinge feeder while clearing a jam, a reject rack is put back a little to the left, a car body indexes a few millimetres short.
+A robtarget taught to the old position then grips the part off centre, and a certificate computed on the old model is no longer evidence.
+
+The question of this paper is narrow and practical. Can a few fixed cameras confirm, before a change is certified, that every monitored part is still within the tolerance its taught points can absorb? And when they cannot tell, can they say so, instead of guessing?
+We give a tolerance of 3\,mm to the hinge feeder and the car body and 10\,mm to the reject rack. The record of the cell states none, so these are parameters of the experiment, not facts about a plant.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_cameras.pdf}
+\caption{The three cameras of the automotive station and the monitored groups, outlined by projecting the cell model into each view over a normal reference render. At the feeder, a 1\,mm move is about \feederPxClose\,px in the close up camera and \feederPxOverview\,px in the overview.}
+\label{fig:cameras}
+\end{figure*}
+
+The scale of the problem is set by geometry (Fig.~\ref{fig:cameras}). At the hinge feeder, a 1\,mm move shifts the image by about \feederPxClose\,px in the close up camera and \feederPxOverview\,px in the overview. A 3\,mm tolerance is therefore a question about one or two pixels.
+
+We make four contributions.
+\begin{itemize}
+\item \textbf{A rendered benchmark with millimetre ground truth.} The station is rendered from the same geometry the cell model holds, with nuisance in light, colour, camera vibration and sensor noise, and with known shifts from 0.5 to 20\,mm, rotations, a missing part and foreign objects (Section~\ref{sec:data}).
+\item \textbf{Detection does not certify.} With a false alarm rate fixed in advance, raw pixels and six frozen encoders (DINOv2, DINOv3, SigLIP~2, CLIP) detect moves from \bestMDD\,mm, but no configuration reliably detects 3\,mm. A large vision language model, asked directly, reports no move at all up to 20\,mm, although it does notice a missing part (Section~\ref{sec:detect}).
+\item \textbf{Measurement with a decision that fails safe.} A direct alignment guided by the cell model, with a normalised conformal interval, confirmed none of the \nOutside{} out of tolerance test cases. The ablation shows that simpler intervals confirm up to \ablUnsafeAxis{} of them. On a second, photoreal domain the method keeps its accuracy, and recalibrated it keeps its coverage (Section~\ref{sec:measure}).
+\item \textbf{Geometry predicts abstention.} The camera models alone, with no image, predict which axis of each part is poorly observed. That axis is where the interval is widest and where the rule abstains, which tells a plant where a camera is missing (Section~\ref{sec:obs}).
+\end{itemize}
+A measured move then becomes a candidate reteach that the companion paper's certificate can check (Section~\ref{sec:bridge}).
+
+% =====================================================================
+\section{Related Work}
+
+\paragraph*{Industrial anomaly detection}
+MVTec AD~\cite{bergmann2019mvtec} made unsupervised defect detection a benchmark task. Methods such as PaDiM~\cite{defard2021padim} and PatchCore~\cite{roth2022patchcore} compare patch features of a test image with a bank of normal patches, and WinCLIP~\cite{jeong2023winclip} uses a vision language model for zero shot anomaly maps.
+Our detection stage uses the same nearest reference principle, but asks a metrological question these benchmarks do not: what is the smallest displacement of a known part, in millimetres, that is detected at a fixed false alarm rate?
+
+\paragraph*{Foundation features}
+DINOv2~\cite{oquab2024dinov2} and DINOv3~\cite{simeoni2025dinov3} provide dense self supervised features that transfer to correspondence and geometry. CLIP~\cite{radford2021clip} learns image features from paired text, and SigLIP~2~\cite{tschannen2025siglip2} extends that recipe with training aimed at localisation and dense features.
+BLINK~\cite{fu2024blink} shows that multimodal language models still fail many perception tasks humans find easy. We test whether frozen features carry the fine geometry a millimetre tolerance needs.
+
+\paragraph*{Alignment and pose}
+Lucas and Kanade~\cite{lucas1981iterative} introduced iterative image registration, and Baker and Matthews~\cite{baker2004lucas} unified its variants. FoundationPose~\cite{wen2024foundationpose} estimates 6D pose of novel objects from a model or reference images.
+Our measurement is a direct alignment in the Lucas and Kanade family. Its warp is a single 3D translation of a known part, with the image Jacobian of every pixel taken from the cell model and a gain and bias per view.
+Triangulation and observability follow standard multiple view geometry~\cite{hartley2004multiple}.
+
+\paragraph*{Cell calibration and digital twins}
+Hand eye calibration relates a camera to a robot~\cite{tsai1989handeye}. Bennulf et al.~\cite{bennulf2025digitaltwin} measure how far a process module has shifted with a robot mounted camera and a calibration grid on each module, and update a digital twin used for path planning.
+We place no markers. We state an error bound for every estimate, and we tie the estimate to a decision a program certificate can use.
+
+\paragraph*{Conformal prediction}
+Conformal prediction~\cite{vovk2005algorithmic} gives distribution free coverage under exchangeability. Split (inductive) conformal regression~\cite{papadopoulos2002inductive,lei2018distribution} calibrates intervals on held out data, and normalised scores divide each error by an estimate of how hard that example is~\cite{papadopoulos2011regression}. Conformal p values also turn any anomaly score into a test with a controlled false alarm rate~\cite{bates2023testing}. Angelopoulos and Bates~\cite{angelopoulos2023gentle} survey the field.
+In robotics, conformal sets bound predicted trajectories for safe planning~\cite{lindemann2023safe} and pose error in visual odometry~\cite{stutts2023conformalized}. Yang and Pavone calibrate learned keypoint detections and carry the resulting sets through the geometry to a pose uncertainty set with a worst case error bound~\cite{yang2023object}. Thumm et al.\ scale conformal sets by the covariance a network predicts for a human pose, and feed them to a shield that keeps a collaborative robot safe~\cite{thumm2026vision}.
+We use conformal calibration in two places: to fix the false alarm rate of detection, as in~\cite{bates2023testing}, and to bound a 3D translation jointly on all axes. Our scale is not learned. It is the Gauss Newton covariance of each alignment, computed from the cell model and the image, so the shape of the interval follows the camera geometry.
+
+\paragraph*{Rendered data}
+Training and testing on rendered images with randomised nuisance is established in robotics~\cite{tobin2017domain}. We render only to obtain ground truth in millimetres; nothing here is trained.
+
+\paragraph*{What is new here}
+None of the parts is new on its own: the alignment is in the Lucas and Kanade family, the interval is normalised split conformal, and patch comparison against normal frames is standard in anomaly detection. What we add is the question and the evidence for it. We measure, in millimetres and at a false alarm rate fixed in advance, how small a move frozen features can detect, and show that this is not enough to certify a tolerance. We then give a decision rule whose only unsafe failure is a miss of the interval, and test it on held out frames. We show that the camera models alone predict where the rule will abstain. And we connect the outcome to a certificate on the robot program, so that the camera supplies evidence for a program change rather than a detection score. We know of no prior work that asks whether a fixed camera can certify the geometry a robot program depends on, or that reports such a rule's unsafe rate.
+
+% =====================================================================
+\section{Problem}
+\label{sec:problem}
+
+A \emph{monitored group} is a physical object whose position a program depends on: here the hinge feeder, the car body at its hinge face and the reject rack. Each carries a cell frame and a tolerance $\tau$.
+Given an estimated translation $\hat{t}\in\mathbb{R}^3$ of the group from its modelled position and a half width $q_k\ge0$ per axis, the rule is
+\begin{itemize}
+\item \emph{confirmed} if $|\hat{t}_k|+q_k\le\tau$ on every axis $k$: the camera is evidence that the frame holds;
+\item \emph{moved} if $|\hat{t}_k|-q_k>\tau$ on some axis: the part is outside tolerance, and a correction is proposed;
+\item \emph{abstain} otherwise: the camera cannot tell, and the decision goes to a person.
+\end{itemize}
+The unsafe error is \emph{confirmed} on a part that is truly outside tolerance. If the interval contains the true translation, the rule never makes it, because then $|t_k|\le|\hat{t}_k|+q_k\le\tau$ on every axis.
+So the safety of the rule reduces to the coverage of the interval.
+
+% =====================================================================
+\section{Data}
+\label{sec:data}
+
+The station geometry comes from the same boxes the cell model holds and the robot simulator imports, so the cameras see the cell the model describes. We add a floor, the robot at its home pose, materials and three cameras: an overview, a close up of the feeder, and a pillar camera on the car body.
+Frames are rendered at 960 by 720 pixels with the Cycles path tracer in Blender~\cite{blender42}, \nRenders{} in total.
+Every frame carries nuisance drawn at random: light level 0.8 to 1.2 times nominal, colour temperature 4{,}000 to 6{,}000\,K, camera vibration of 0.02$^\circ$ and 0.2\,mm (one standard deviation), and the renderer's sampling noise. Both the nuisance and the sampling are seeded per frame, so the data set can be regenerated exactly.
+Deviations are shifts of 0.5, 1, 2, 3, 5, 8, 12 and 20\,mm along each axis in both directions, yaw rotations of 0.25 to 2$^\circ$, a missing hinge, and a foreign object on the feeder, in the body envelope or on the floor.
+
+The splits were fixed before any detector ran. \emph{Reference}: 40 normal frames per camera, kept as the detector's bank and averaged into the alignment template. \emph{Calibration}: 100 normal frames per camera plus deviations at known magnitudes, which set the alarm threshold and the interval. \emph{Test}: 100 normal frames per camera plus deviations, all with fresh nuisance, with 18 frames per group, magnitude and camera.
+The test split was enlarged from 6 to 18 frames per cell of the design, because 6 cannot support a claim of detection in at least 90\,\% of frames. The change is recorded in the protocol on the day the design was fixed.
+
+A second, photoreal domain repeats the design for the overview and feeder cameras with a different appearance. Six scanned CC0 surface materials replace the procedural ones, and the world is lit by one of four CC0 HDR panoramas of machine shops, a foundry and a warehouse, chosen and rotated at random for each frame~\cite{polyhaven}. The geometry, splits, deviations and nuisance are the same, with fresh seeds and the original 6 test frames per cell, \nPhotoRenders{} frames in all. It stands in for photographs we do not have, and it is used only to test whether the detector's threshold and the measurement's interval transfer from one appearance to another.
+
+% =====================================================================
+\section{Detection}
+\label{sec:detect}
+
+For an encoder and a camera, every frame becomes a grid of patch features at about one token per 20 source pixels, so that encoders differ in what they encode and not in resolution. We compare \nEncoders{} representations: raw pixels, the baseline that involves no learning; the self supervised DINOv2 and DINOv3, each at small and base size; and the language supervised SigLIP~2 and CLIP at base size. All are frozen.
+The score of a frame for a group is the largest, over the group's projected cells, of the cosine distance to the nearest reference frame at the same cell.
+The alarm threshold is the $\lceil(n+1)(1-\alpha)\rceil$th smallest score among $n$ calibration frames, which bounds the false alarm rate on a new normal frame by $\alpha$ for frames exchangeable with the calibration set~\cite{vovk2005algorithmic}. We use $\alpha=0.05$.
+The minimum detectable displacement (MDD) is the smallest magnitude from which every larger one is detected in at least 90\,\% of test frames.
+
+\input{generated/tables.tex}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_detect.pdf}
+\caption{Detection rate against displacement at a false alarm level of 0.05, for raw pixels and the two small DINO encoders, on three group and camera pairs. Table~\ref{tab:detect} has all \nEncoders{} representations.}
+\label{fig:detect}
+\end{figure*}
+
+Table~\ref{tab:detect} and Fig.~\ref{fig:detect} give the result.
+The measured false alarm rate exceeds the target of 0.05 in \farOver{} of the \farTotal{} encoder, camera and region configurations, reaching at most \farMaxAll, and \farOverOverview{} of those are on the overview camera. Conformal calibration bounds the false alarm rate in expectation over calibration and test draws, not for every draw. The mean over all configurations is \farMeanAll; on the overview it is \farMeanOverview, and its \farNOverview{} configurations share the same 100 test frames, so their overruns are not independent. We report the rates as measured.
+The best MDD is \bestMDD\,mm, reached by raw pixels, DINOv3, SigLIP~2 and CLIP on at least one close camera.
+At the 3\,mm tolerance, no configuration exceeds \tprThreeBest\,\% detection, and most are far below.
+Whole frame scores detect a missing hinge in all \missingNTest{} test frames on both cameras that see the feeder for \missingAllOther{} of the \nEncoders{} representations; \missingShortEnc{} misses some.
+A foreign object is flagged in all \foreignNOverview{} overview and all \foreignNPillar{} pillar test frames by \foreignFullEnc{} of the \nEncoders{} representations. From the feeder camera every representation flags \foreignFeederHit{} of \foreignNFeeder; \foreignFeederOut{} of those objects, placed in the body envelope, lie outside that camera's view.
+Yaw rotations were rendered with only \yawN{} test frames per angle, group and camera, so we give them no MDD: a 2$^\circ$ yaw is flagged in both frames in \yawTwoAll{} of the \yawConfigs{} encoder, camera and group configurations, and 0.25$^\circ$ is flagged at all in \yawSmallAny.
+Without a threshold the scores rank better than they detect. At 3\,mm the area under the ROC curve against the normal test frames ranges from \aurocThreeLo{} to \aurocThreeHi{} over the cells of Table~\ref{tab:detect} (median \aurocThreeMed), so many 3\,mm moves score above most normal frames, but not above enough of them to alarm at a false alarm rate of 0.05.
+Three further observations hold across the table. Size helps little and not consistently: DINOv2 B lowers the MDD of DINOv2 S on the feeder and pillar cameras, DINOv3 B is close to DINOv3 S, and no base model reliably detects 3\,mm. Language supervision is not a handicap in itself, since SigLIP~2 reaches the best MDD on three of the five columns, while CLIP is the only representation that never reaches 90\,\% on the car body from the pillar camera. And raw pixels are the strongest on the car body seen by the pillar camera, so a learned representation is not uniformly better at this task.
+\paragraph*{A vision language model as inspector}
+The obvious alternative to a detector is to ask a model. We showed Nemotron 3.5 Super VL, a 120B parameter vision language model, the taught frame beside the frame under test and asked whether a named part had moved, requesting a yes or no, an estimate in millimetres and a confidence (Table~\ref{tab:vlm}).
+Of \vlmQueries{} questions over the feeder, rack and car body on two cameras, \vlmValid{} produced a valid reply, and not one of them said the part had moved, at any magnitude up to 20\,mm. A 20\,mm feeder move is about \vlmPxTwentyFull\,px in the close camera and \vlmPxTwentyShown\,px in the panel the model sees, so the change is visible, though small.
+The model is not blind to the images. In a control added after this result, asked instead whether any part was missing from the feeder, it said yes on all \vlmCtlFeederN{} missing hinge frames from the close camera and no on every normal frame; from the overview, where a hinge is a few pixels, it missed all \vlmCtlOverviewN.
+Its answers therefore have no false alarms and no detections: it notices a removed part but not a moved one. This agrees with evidence that multimodal models struggle with fine perception~\cite{fu2024blink}. One correction was made after first results: at the initial output budget, \vlmEmptyFirst{} replies were empty because the model was still reasoning, and these were asked again with a larger budget rather than counted as ``not moved''.
+
+\paragraph*{A change of appearance}
+On the photoreal domain (Table~\ref{tab:detdomains}), thresholds calibrated within the domain keep the false alarm rate at its target, a mean of \detFarWithinMean{} over \detPhotoConfigs{} configurations of \detPhotoN{} representations, chosen to limit compute before any photoreal detection result was seen. Detection does not improve. The feeder MDD on its close camera is \detMddWithinPix\,mm for raw pixels, \detMddWithinDinoThreeS\,mm for DINOv3 and \detMddWithinSigTwoB\,mm for SigLIP~2, against \detMddProcPix, \detMddProcDinoThreeS{} and \detMddProcSigTwoB\,mm on the procedural frames. Scanned textures and a changing panorama spread the normal frames, so the threshold rises. With 6 test frames per magnitude, one miss moves an MDD, so these values are coarse.
+Thresholds carried over from the procedural domain fail outright. Even with the reference bank taken from photoreal frames, the false alarm rate is \detFarCrossMean{} on average instead of 0.05. No representation averages below \detFarCrossMin, and some configurations alarm on \detFarCrossMax{} of normal frames.
+A detector's threshold belongs to the appearance it was calibrated on.
+
+Detection answers ``has something changed?'' well above the tolerance. It does not answer ``is this part within 3\,mm?'', and a certificate needs the second answer.
+
+% =====================================================================
+\section{Measurement}
+\label{sec:measure}
+
+\paragraph*{Estimator}
+For each group and its pair of cameras, we estimate one 3D translation $t$ jointly from both views by minimising
+\[
+\sum_{v}\sum_{x\in M_v}\Bigl(I_v\bigl(x+J_v(x)\,t\bigr)-a_v R_v(x)-b_v\Bigr)^2 ,
+\]
+where $M_v$ is the group's mask projected from the cell model in view $v$, $R_v$ the mean reference frame, $a_v$ and $b_v$ a gain and bias that absorb the light level, and $J_v(x)$ the image Jacobian of the model surface point seen at pixel $x$, obtained by casting the pixel's ray against the cell model.
+Gauss Newton steps run coarse to fine over image pyramids of factor 4, 2 and 1, so that moves of tens of pixels converge. The estimate's covariance is $\hat{\sigma}^2(A^\top A)^{-1}$, from the final linearisation $A$ and residual variance $\hat{\sigma}^2$.
+
+\paragraph*{Interval}
+On the calibration split, each estimate's score is $s=\max_k|\hat{t}_k-t_k|/\sigma_k$, where $\sigma_k$ is the square root of the $k$th diagonal entry of its own covariance.
+One score bounds all three axes at once, so the all axes rule inherits the coverage of the interval.
+Scores are binned by the size of the \emph{estimated} move (below or above 1.5\,mm), because errors grow with the move and a deployment sees mostly unmoved parts. Each bin has its own quantile $Q$ at $\alpha=\alphaMeasure$, and a test estimate gets half widths $q_k=Q\,\sigma_k$.
+The absolute level of the covariance is optimistic, because neighbouring pixels are correlated, but that level is absorbed by $Q$. What the covariance contributes is its shape: which directions the two views constrain and which they barely see.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figs/fig_measure.pdf}
+\caption{Mean absolute error per axis and mean interval half width against the true displacement, on the test split. The feeder's z interval is the widest, as the camera geometry predicts (Table~\ref{tab:measure}).}
+\label{fig:measure}
+\end{figure*}
+
+\paragraph*{Accuracy and coverage}
+Table~\ref{tab:measure} and Fig.~\ref{fig:measure} report the test split. The mean error is below 1\,mm on every axis for the hinge feeder and the car body, and largest for the reject rack on its poorly observed vertical axis.
+Joint coverage is \covFeeder{} for the feeder, \covBody{} for the body and \covRack{} for the rack, against a target of \coverTarget.
+The rack's shortfall is spread over small and medium moves, lowest at \rackCovMinMag\,mm (\rackCovMin), while moves of 12\,mm and more reach at least \rackCovLarge. Its tolerance is 10\,mm, so the shortfall produced no unsafe decision, but it is the first place to look before using the rack's bounds at a tighter tolerance.
+
+\paragraph*{Decisions}
+Table~\ref{tab:decide} and Fig.~\ref{fig:bridge} turn the estimates into the three way rule.
+Of the \nOutside{} test cases truly outside tolerance, the rule confirmed \nUnsafeBound.
+The body is confirmed in \boundBody{} of its in tolerance cases and the rack in \boundRack. The feeder is confirmed in only \boundFeeder, and the rule abstains on the rest.
+Parts truly outside tolerance are reported as moved in \movedBody{} cases for the body, \movedFeeder{} for the feeder and \movedRack{} for the rack, and the rule abstains on the remainder.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figs/fig_bridge.pdf}
+\caption{The three way rule on the test split. No part truly outside tolerance is confirmed; the cost is abstention, concentrated on the hinge feeder.}
+\label{fig:bridge}
+\end{figure}
+
+\paragraph*{Ablation}
+The estimator and the interval were changed after first results, and every variant is reported in Table~\ref{tab:ablation}, scored on the same test split.
+Separate split conformal intervals per axis covered all three axes jointly in only \ablCovAxisLo{} to \ablCovAxisHi{} of test cases, and confirmed \ablUnsafeAxis{} parts that were outside tolerance.
+A joint score scaled per group raised coverage, but still confirmed \ablUnsafeJoint{} reject rack positions whose vertical move it could barely see. Without the pyramid the same score confirmed none, but only because diverged rack estimates widened the rack's vertical interval (mean half width \ablNoPyrRackHalfZ\,mm against \ablJointRackHalfZ), so it confirmed \ablNoPyrRackBound{} of the rack's in tolerance cases instead of \ablJointRackBound.
+The normalised score removed all of them. Its price is the feeder: confirmations fell from \ablFeederBoundJoint{} to \boundFeeder, because the feeder's vertical interval (mean half width \feederHalfZ\,mm) now exceeds its 3\,mm tolerance.
+We take the trade. An abstention costs a person a look; a wrong confirmation lets a program run against a part that is not where it thinks.
+
+\paragraph*{What other representations can measure}
+The protocol fixed two simpler estimators in advance: estimate a 2D shift in each view by Lucas and Kanade on the group's own cells, then triangulate the two shifts with the Jacobians at the group's frame. We run it on raw pixels and on the DINOv2 S and DINOv3 S feature maps, and give each the same joint interval and rule (Table~\ref{tab:sources}). For the feature maps, each camera's features are first reduced to 32 principal components fitted on its reference frames only; with all channels one run took hours, and the reduction was made after that, so it is a post hoc choice.
+On raw pixels the 2D estimator roughly doubles the error on the feeder and the car body (\srcPixMaeFeeder{} and \srcPixMaeBody\,mm, against \srcDirectMaeFeeder{} and \srcDirectMaeBody\,mm) and confirms fewer parts inside tolerance (\srcPixConfirmed{} against \srcDirectConfirmed), but it made no unsafe confirmation.
+On feature maps the error on the feeder grows to \srcDinoTwoSMaeFeeder\,mm for DINOv2 and \srcDinoThreeSMaeFeeder\,mm for DINOv3, and the DINOv3 estimator made \srcDinoThreeSUnsafe{} unsafe confirmation. On the reject rack, with its 10\,mm tolerance, features are as accurate as the direct method.
+Features sampled at one token per 20 pixels therefore detect moves but do not measure them at the precision a 3\,mm tolerance needs, while the pixels they summarise do.
+
+\paragraph*{A second rendering domain}
+Every result so far comes from one appearance. To see whether the method survives a change of appearance, the overview and feeder cameras were rendered again with scanned surfaces and real factory light (Section~\ref{sec:data}), and Table~\ref{tab:domains} reports the two groups those cameras measure, the hinge feeder and the reject rack.
+Calibrated within the new domain, the estimator is as accurate as before (mean error \domPhotoMaeFeeder{} and \domPhotoMaeRack\,mm, against \domProcMaeFeeder{} and \domProcMaeRack), the interval covers \domPhotoCovFeeder{} and \domPhotoCovRack{} of test cases, and no part outside tolerance is confirmed.
+Carrying the procedural calibration over unchanged is also safe on this data, but expensive. Coverage rises to \domCrossCovFeeder{} and \domCrossCovRack{} because the feeder's mean half width grows from \domPhotoHalfFeeder{} to \domCrossHalfFeeder\,mm, and the rule confirms \domCrossConfirmed{} parts inside tolerance instead of \domPhotoConfirmed.
+The cause is the level of the covariance, not its shape. On textured surfaces the alignment residual is \domRmsRatio{} times larger, so each $\sigma_k$ is \domSigmaRatio{} times larger, while the median error changes by a factor of \domErrRatio. A quantile $Q$ set on the cleaner domain therefore overstates the error on the new one.
+Nothing makes that direction general: a domain with a smaller residual but larger errors would be undercovered. A camera installed in a new appearance should be calibrated on its own normal and shifted frames before its intervals are trusted.
+
+% =====================================================================
+\section{Geometry Predicts Abstention}
+\label{sec:obs}
+
+The feeder's abstentions are not a failure of the estimator. They follow from where the cameras are, and the camera models alone predict them.
+For each group we stack the two views' image Jacobians at the group's frame into a $4\times3$ matrix, in pixels per millimetre. Its singular values are the image motion that a 1\,mm move produces along the best and worst observed directions, and its inverse Gram matrix gives the millimetres of error per pixel of image error on each axis.
+No image, encoder or calibration data enters this computation.
+
+For the feeder, the singular values are \pxmmFeeder\,px per mm, a condition number of \condFeeder, and the worst observed direction is nearly vertical.
+The predicted ratio of vertical to horizontal error is \feederRatioPred, and the measured ratio of the interval half widths is \feederRatioMeas.
+The rack is similar, with condition number \condRack{} and a weak vertical axis. The car body, seen from the overview and the pillar camera, has condition number \condBody{} and nearly equal intervals on all axes (Table~\ref{tab:measure}).
+A plant that wants the feeder confirmed rather than abstained on therefore needs a camera that sees it from the side. This analysis says so before any image is taken.
+Choosing camera poses so that features are visible and measurable is the classic sensor planning problem~\cite{tarabanis1995survey}. Our use is narrower: the conditioning of the stacked Jacobian predicts, for cameras already installed, which decisions the rule will hand to a person.
+
+% =====================================================================
+\section{From a Measurement to a Certified Reteach}
+\label{sec:bridge}
+
+A \emph{moved} decision on a group whose frame a robtarget carries becomes a candidate edit: the robtarget shifted by the measured translation on the axes the measurement resolves, in the integrator's own module. The companion paper's lifter and certificate then compare it with the running program~\cite{ahire2026correct}.
+With the car body truly moved by 12\,mm along x, the cameras measure $(\caseBodyEst)$\,mm with half widths $(\caseBodyHalf)$\,mm. Under the measured model the running program grips off its fixture, and the validator abstains. The shifted robtarget is certified, with no change to any signal a peer machine sees.
+With the feeder moved by the same 12\,mm, the measurement is $(\caseFeederEst)$\,mm with half widths $(\caseFeederHalf)$\,mm. The edit is again certified as a program change, but the residual vertical uncertainty exceeds the tolerance, so the system proposes the correction and asks for a second measurement after the move, before anyone signs.
+Nothing here loads anything. The camera produces evidence or a gap, and the certificate is what an engineer signs.
+
+% =====================================================================
+\section{Reproducibility}
+
+Every frame is rendered from a seeded manifest, and the detector, estimator, intervals, rule, observability analysis, tables and figures are deterministic programs over the frames.
+Every number, table and figure in this paper is written by these programs from the result files; none is typed by hand.
+The guarantees are of two kinds, and we keep them apart. The counts in Tables~\ref{tab:detect} to \ref{tab:ablation} are exact facts about this data set. The coverage of a conformal interval is a statement about a new frame drawn exchangeably with the calibration frames, and we report the coverage achieved on held out frames rather than assume it.
+
+% =====================================================================
+\section{Limitations}
+
+\begin{itemize}
+\item \emph{Rendered, not captured.} The frames are path traced from a box model, not photographs of a cell. Real surfaces, occlusion by the robot and cables, and changing backgrounds will widen the intervals. A second domain with scanned materials and real factory light tests transfer across appearance, but it is still rendered from the same boxes, and only two of the three cameras were rendered in it.
+\item \emph{Assumed tolerances.} The cell's record states none, so 3 and 10\,mm are parameters of the experiment.
+\item \emph{Rigid translation.} The estimator measures translation only. Rotations are scored for detection, not measured.
+\item \emph{Masks ignore occlusion.} The projected masks assume that nothing stands between the camera and the part.
+\item \emph{Exchangeability.} Coverage holds for frames exchangeable with the calibration set. Drift in lighting or camera pose over months breaks that assumption and calls for recalibration. The photoreal domain shows that a calibration carried to a new appearance can land far from its target coverage.
+\item \emph{Post hoc changes.} The pyramid and the interval were changed after first results; every variant is reported in Table~\ref{tab:ablation}. The rule that a reteach corrects only the axes the measurement resolves, and asks for a second measurement when the remaining interval exceeds the tolerance, was also added after first results, as were the vision language model's missing part control, the 32 component projection of feature maps for measurement, and the detection test with thresholds carried across domains.
+\item \emph{Encoders.} Six frozen encoders at small and base size are compared; larger models and video encoders are not.
+\end{itemize}
+
+% =====================================================================
+\section{Conclusion}
+
+A certificate about a robot program is a certificate about a cell model, so the model needs evidence too.
+Frozen features detect that something moved but cannot certify a 3\,mm tolerance, and measured on feature maps they lose the precision that the raw pixels hold. A large vision language model, asked directly, does not see the move at all.
+Measuring the move against the cell model, with an interval whose safety reduces to its coverage, confirmed no part that was truly out of tolerance on this data. It abstains exactly where the camera geometry says it cannot see.
+Under a change of appearance the measurement stays accurate, but neither a detector's threshold nor an interval's quantile can be carried over unchanged: the threshold then alarms on almost everything, and the interval grows wide enough to confirm far fewer parts. Each camera needs calibration frames from the appearance it actually sees.
+The result is a camera that either supports the certificate, proposes a correction, or says ``I cannot tell from here'', and it can say in advance where it will need to.
+
+\section*{Data and Code Availability}
+The scene description, the seeded render manifests for both domains, the rendered frames with their ground truth, the extracted features, and the scripts for detection, measurement, the observability analysis, and every number, table and figure in this paper are available from the author on request.
+The photoreal domain uses only CC0 materials and panoramas~\cite{polyhaven}, so it can be rendered again from the manifests. The lifter and certificate used in Section~\ref{sec:bridge} are components of a commercial system and are not released as source; their outputs for both cases are included.
+
+\section*{Acknowledgment}
+The author is the founder of SHODH Robotics, which develops the system evaluated here.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

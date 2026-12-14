@@ -1,0 +1,62 @@
+{
+ "body": {
+  "tolerance_mm": 3.0,
+  "sigma_mm": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "q_bin": [
+   566.5377053062509,
+   518.7304798788161
+  ],
+  "confusion": {
+   "inside->bound": 148,
+   "inside->gap": 24,
+   "outside->gap": 9,
+   "outside->moved": 63
+  },
+  "unsafe_bound": 0,
+  "n_outside": 72
+ },
+ "feeder": {
+  "tolerance_mm": 3.0,
+  "sigma_mm": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "q_bin": [
+   241.95691424077611,
+   301.0800484448539
+  ],
+  "confusion": {
+   "inside->bound": 49,
+   "inside->gap": 123,
+   "outside->gap": 11,
+   "outside->moved": 61
+  },
+  "unsafe_bound": 0,
+  "n_outside": 72
+ },
+ "reject_rack": {
+  "tolerance_mm": 10.0,
+  "sigma_mm": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "q_bin": [
+   302.2733620829003,
+   348.06207135141943
+  ],
+  "confusion": {
+   "inside->bound": 181,
+   "inside->gap": 27,
+   "outside->gap": 21,
+   "outside->moved": 15
+  },
+  "unsafe_bound": 0,
+  "n_outside": 36
+ }
+}

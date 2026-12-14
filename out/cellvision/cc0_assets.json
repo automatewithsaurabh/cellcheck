@@ -1,0 +1,17 @@
+{
+ "hdris": [
+  "machine_shop_01",
+  "machine_shop_02",
+  "industrial_workshop_foundry",
+  "empty_warehouse_01"
+ ],
+ "textures": {
+  "concrete_floor_worn_001": "floor",
+  "metal_plate": "feeder",
+  "metal_plate_02": "body",
+  "painted_metal_shutter": "fence",
+  "blue_metal_plate": "rack",
+  "rusty_metal_02": "hinges"
+ },
+ "source": "polyhaven.com, CC0"
+}
