@@ -13,6 +13,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+matplotlib.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42})   # TrueType, not Type 3 (IEEE PDF checks)
 import matplotlib.pyplot as plt                       # noqa: E402
 import numpy as np                                    # noqa: E402
 from PIL import Image                                 # noqa: E402

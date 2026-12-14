@@ -231,6 +231,12 @@ def main() -> int:
     mac["ablJointRackBound"] = str(rack_bound["measure_direct_pyramid_nocov.jsonl"][0])
     mac["ablNoPyrRackHalfZ"] = f1(rack_bound["measure_direct_nopyramid.jsonl"][1])
     mac["ablJointRackHalfZ"] = f1(rack_bound["measure_direct_pyramid_nocov.jsonl"][1])
+    # how far the pyramid moves each estimate (no pyramid vs pyramid, same joint score), for the ablation caption
+    _np_rows = {(r["group"], r["split"], json.dumps(r["ids"])): r for r in load_rows("measure_direct_nopyramid.jsonl")}
+    _shift = [(r["group"], max(abs(a - b) for a, b in zip(r["t_hat_mm"], _np_rows[(r["group"], r["split"], json.dumps(r["ids"]))]["t_hat_mm"])))
+              for r in load_rows("measure_direct_pyramid_nocov.jsonl")]
+    pyr_small_um = max(1.0, math.ceil(1000 * max(d for g, d in _shift if g != "reject_rack")))
+    pyr_rack_big = sum(1 for g, d in _shift if g == "reject_rack" and d > 0.1)
 
     # what each representation can measure: the protocol's 2D baselines (LK per view, then triangulate),
     # calibrated and decided exactly like the final method
@@ -426,6 +432,9 @@ def main() -> int:
           "\\caption{The estimator and interval variants tried, in order, each scored on the same test split. "
           "Per axis: a separate split conformal interval on each axis; joint: one score over all three axes, "
           "scaled per group; normalised: the joint score divided by each estimate's own standard deviation. "
+          "The two joint rows share their coverage: the pyramid moves no feeder or body estimate by more than "
+          f"{pyr_small_um:.0f}\\,$\\mu$m, and although it changes {pyr_rack_big} reject rack estimates by more than "
+          "0.1\\,mm, the rack's covered count is the same; the rows differ in which rack positions are confirmed. "
           f"Coverage target {1 - ALPHA_MEASURE:.2f}.}}",
           "\\label{tab:ablation}",
           "\\setlength{\\tabcolsep}{3pt}",

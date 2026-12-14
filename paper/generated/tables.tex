@@ -38,7 +38,7 @@ Reject rack & 181 & 27 & 15 & 21 & 0 \\
 \bottomrule\end{tabular}\end{adjustbox}\end{table}
 
 \begin{table}[t]\centering\footnotesize
-\caption{The estimator and interval variants tried, in order, each scored on the same test split. Per axis: a separate split conformal interval on each axis; joint: one score over all three axes, scaled per group; normalised: the joint score divided by each estimate's own standard deviation. Coverage target 0.90.}
+\caption{The estimator and interval variants tried, in order, each scored on the same test split. Per axis: a separate split conformal interval on each axis; joint: one score over all three axes, scaled per group; normalised: the joint score divided by each estimate's own standard deviation. The two joint rows share their coverage: the pyramid moves no feeder or body estimate by more than 1\,$\mu$m, and although it changes 24 reject rack estimates by more than 0.1\,mm, the rack's covered count is the same; the rows differ in which rack positions are confirmed. Coverage target 0.90.}
 \label{tab:ablation}
 \setlength{\tabcolsep}{3pt}
 \begin{adjustbox}{max width=\linewidth}\begin{tabular}{lccccc}\toprule

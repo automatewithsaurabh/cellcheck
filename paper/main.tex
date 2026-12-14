@@ -33,8 +33,8 @@ A robot program edit can be checked against a model of the cell before it runs, 
 We ask whether fixed cameras can confirm, and only when it is true, that a cell still matches its model to the tolerance a taught point can absorb.
 On \nRenders{} rendered frames of an automotive hinge station from \nCameras{} cameras, with millimetre ground truth, frozen foundation features and raw pixels detect moves from \bestMDD\,mm upward. No combination detects a 3\,mm move in more than \tprThreeBest\,\% of frames, so detection cannot certify a 3\,mm tolerance.
 A 120B parameter vision language model, asked directly, reports no move up to 20\,mm, though it notices a missing part.
-So we measure instead. A direct alignment guided by the cell model estimates each part's 3D translation from two cameras with a mean error below 1\,mm on the two 3\,mm groups. A normalised conformal interval bounds the error, and a three way rule turns each estimate into \emph{confirmed}, \emph{moved} or \emph{abstain}.
-On the test split, \nUnsafeBound{} of the \nOutside{} parts truly outside tolerance were confirmed, against \ablUnsafeAxis{} with separate intervals per axis.
+We measure instead. A direct alignment guided by the cell model estimates each part's 3D translation from two cameras with a mean error below 1\,mm on the two 3\,mm groups. A normalised conformal interval bounds the error, and a three way rule turns each estimate into \emph{confirmed}, \emph{moved} or \emph{abstain}.
+On the test split, \nUnsafeBound{} of \nOutside{} parts truly outside tolerance were confirmed, against \ablUnsafeAxis{} with separate intervals per axis.
 The price is abstention, and the camera geometry alone predicts where it falls: on the vertical axis of the hinge feeder, which its camera pair barely observes.
 On a photoreal second domain the measurement keeps its accuracy and, recalibrated, its coverage, while a carried over detector threshold alarms on most normal frames.
 \end{abstract}

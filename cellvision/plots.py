@@ -18,6 +18,7 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+matplotlib.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42})   # TrueType, not Type 3 (IEEE PDF checks)
 import matplotlib.pyplot as plt                         # noqa: E402
 
 LABEL = {"pixel": "raw pixels", "dinov2_s": "DINOv2 S", "dinov2_b": "DINOv2 B", "dinov3_s": "DINOv3 S",
@@ -70,8 +71,9 @@ def fig_measure(frames: Path, source: str) -> None:
         ax.set_xlabel("true displacement (mm)", fontsize=8)
         ax.set_ylabel("mm", fontsize=8)
         ax.spines[["top", "right"]].set_visible(False)
-    axes[0].legend(fontsize=6, frameon=False)
-    fig.tight_layout()
+    h, lab = axes[0].get_legend_handles_labels()        # one legend above the panels, clear of the data
+    fig.legend(h, lab, fontsize=6.5, frameon=False, ncol=6, loc="upper center", bbox_to_anchor=(0.5, 1.0))
+    fig.tight_layout(rect=(0, 0, 1, 0.9))
     for ext in ("pdf", "png"):
         fig.savefig(frames / f"fig_measure.{ext}", dpi=200)
 
