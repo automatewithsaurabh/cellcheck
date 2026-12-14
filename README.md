@@ -3,7 +3,7 @@
 Code and data for the paper
 
 > **From Detection to Measurement: Checking Robot Cell Geometry from Fixed Cameras with Calibrated Error Bounds**
-> Saurabh Ahire, 2026. [PDF](paper/Ahire2026_FromDetectionToMeasurement.pdf)
+> Saurabh Ahire, 2026. Preprint, Zenodo, [doi:10.5281/zenodo.25174890](https://doi.org/10.5281/zenodo.25174890). [PDF](paper/Ahire2026_FromDetectionToMeasurement.pdf)
 
 A robot program edit can be checked against a model of the cell before it runs, but the check is
 only as true as the model. This paper asks whether fixed cameras can confirm, and only when it is
@@ -104,7 +104,8 @@ Code: [robochange](https://github.com/automatewithsaurabh/robochange).
   author = {Ahire, Saurabh},
   title  = {From Detection to Measurement: Checking Robot Cell Geometry from Fixed Cameras with Calibrated Error Bounds},
   year   = {2026},
-  note   = {Preprint}
+  note   = {Preprint, Zenodo},
+  doi    = {10.5281/zenodo.25174890}
 }
 ```
 
