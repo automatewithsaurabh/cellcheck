@@ -84,7 +84,7 @@ DINOv2~\cite{oquab2024dinov2} and DINOv3~\cite{simeoni2025dinov3} provide dense 
 BLINK~\cite{fu2024blink} shows that multimodal language models still fail many perception tasks humans find easy. We test whether frozen features carry the fine geometry a millimetre tolerance needs.
 
 \paragraph*{Alignment and pose}
-Lucas and Kanade~\cite{lucas1981iterative} introduced iterative image registration, and Baker and Matthews~\cite{baker2004lucas} unified its variants. FoundationPose~\cite{wen2024foundationpose} estimates 6D pose of novel objects from a model or reference images.
+Lucas and Kanade~\cite{lucas1981iterative} introduced iterative image registration, and Baker and Matthews~\cite{baker2004lucas} unified its variants. FoundationPose~\cite{wen2024foundationpose} tracks the 6D pose of unseen objects from a CAD model or a few reference images.
 Our measurement is a direct alignment in the Lucas and Kanade family. Its warp is a single 3D translation of a known part, with the image Jacobian of every pixel taken from the cell model and a gain and bias per view.
 Triangulation and observability follow standard multiple view geometry~\cite{hartley2004multiple}.
 
